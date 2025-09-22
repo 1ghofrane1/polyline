@@ -16,11 +16,52 @@ let polyline // La polyline en cours de construction;
 
 const polylineMachine = createMachine(
     {
-        /** @xstate-layout N4IgpgJg5mDOIC5gF8A0IB2B7CdGgAcsAbATwBkBLDMfEI2SgF0qwzoA9EBaANnVI9eAOgAM4iZMkB2ZGnokK1MMMoRitJAsYs2nRABYATAMQAOAIzCD0gJwXetgwGZezgw9ty5QA */
+        /** @xstate-layout N4IgpgJg5mDOIC5QAcD2AbAngGQJYDswA6XCdMAYgFkB5AVQGUBRAYWwEkWBpAbQAYAuohSpYuAC65U+YSAAeiALQBGAEyqifAMzK+ANlUBOAOyqALHoAcAVi0AaEJiXrlRLZYt6+ltT5-GAXwCHNCw8QiIIACcAQwB3AihqemY2Tl5BWTQxSWlZBQRVS0MiPWNjSx9lK2tLPT0HJ0LtUqtjHT4+Q2tDVXagkIwcAmJo+MTkxiZaADUmfiEkEGyJKRklgq13ImMzCy6zDzNrU0alap268otja06vOoHlofDR2IT8JIAhGIBjAGtYMg-mAFllRKs8hslNYzERanwzIYzO46spLFoGo5EKprHoiMpDF0+ltrKotMcnqFhhExh8kkx8OIwFEwUsVrl1qACoo+KUeoZBX1LBV3J1rGcECp0W5jF5lHi9L1MeiqS8RpF3hMmLBfjFkKDMuyIZz8og9K47uZusZDAY8WZlJKVPiKmVdmU7vpvHogsEQPhUBA4OCwiNwTk1mapcpjHztLoDCZzDV7NipVpvKUPGVlHtk46zGqwxFSOQI5CufIlKYdoTylZkX12pLym4tKo9NYyeUyajizS3uNPhXTdDCnotJobEY5VoifOnemMfCyY6thT3Lsi36gA */
         id: "polyLine",
         initial: "idle",
         states : {
             idle: {
+                on: {
+                    MOUSECLICK: {
+                        target: "drawing",
+                        actions: "createLine"
+                    }
+                }
+            },
+
+            drawing: {
+                on: {
+                    MOUSECLICK: {
+                        target: "drawing",
+                        internal: true,
+                        actions: "addPoint",
+                        cond: "pasPlein"
+                    },
+
+                    MOUSEMOVE: {
+                        target: "drawing",
+                        internal: true,
+                        actions: "setLastPoint"
+                    },
+
+                    Backspace: {
+                        target: "drawing",
+                        internal: true,
+                        cond: "plusDeDeuxPoints",
+                        actions: "removeLastPoint"
+                    },
+
+                    Enter: {
+                        target: "idle",
+                        actions: "saveLine",
+                        cond: "plusDeDeuxPoints"
+                    },
+
+                    Escape: {
+                        target: "idle",
+                        actions: "abandon"
+                    }
+                }
             }
         }
     },
@@ -67,6 +108,12 @@ const polylineMachine = createMachine(
             // Abandonner le tracé de la polyline
             abandon: (context, event) => {
                 // Supprimer la variable polyline :
+                if (polyline) {
+                    polyline.remove(); 
+                    
+                    polyline = null;    
+                    layer.batchDraw();  
+    }
                 
             },
             // Supprimer le dernier point de la polyline
@@ -82,10 +129,13 @@ const polylineMachine = createMachine(
         guards: {
             // On peut encore ajouter un point
             pasPlein: (context, event) => {
-                // Retourner vrai si la polyline a moins de 10 points
-                // attention : dans le tableau de points, chaque point est représenté par 2 valeurs (coordonnées x et y)
+                if (!polyline) return true; // If no polyline exists yet, we can start drawing
+                    const currentPoints = polyline.points(); 
+                    const numberOfPoints = currentPoints.length / 2; // Each point has 2 coordinates (x, y)
+                    return numberOfPoints < 10; // Return true if fewer than 10 points
                 
-            },
+                },  
+
             // On peut enlever un point
             plusDeDeuxPoints: (context, event) => {
                 // Deux coordonnées pour chaque point, plus le point provisoire
